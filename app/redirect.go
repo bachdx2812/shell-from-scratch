@@ -2,14 +2,15 @@ package main
 
 import "os"
 
-// redirect holds info about an output redirection (e.g. > file, 1> file, 2> file).
+// redirect holds info about an output redirection.
 type redirect struct {
 	file   string // target file path
-	stdout bool   // redirect stdout (> or 1>)
+	stdout bool   // redirect stdout (>, 1>, >>, 1>>)
 	stderr bool   // redirect stderr (2>)
+	append bool   // append mode (>>) vs overwrite (>)
 }
 
-// extractRedirects scans tokens for redirection operators (>, 1>, 2>)
+// extractRedirects scans tokens for redirection operators
 // and returns the remaining command tokens plus any redirections found.
 func extractRedirects(tokens []string) ([]string, []redirect) {
 	var remaining []string
@@ -18,6 +19,9 @@ func extractRedirects(tokens []string) ([]string, []redirect) {
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]
 		switch {
+		case (tok == ">>" || tok == "1>>") && i+1 < len(tokens):
+			redirects = append(redirects, redirect{file: tokens[i+1], stdout: true, append: true})
+			i++
 		case (tok == ">" || tok == "1>") && i+1 < len(tokens):
 			redirects = append(redirects, redirect{file: tokens[i+1], stdout: true})
 			i++
@@ -31,6 +35,14 @@ func extractRedirects(tokens []string) ([]string, []redirect) {
 	return remaining, redirects
 }
 
+// openRedirectFile opens a file for writing, using append or truncate mode.
+func openRedirectFile(r redirect) (*os.File, error) {
+	if r.append {
+		return os.OpenFile(r.file, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0644)
+	}
+	return os.Create(r.file)
+}
+
 // applyRedirects opens redirect files and swaps os.Stdout/os.Stderr as needed.
 // Returns a cleanup function that restores original state and closes files.
 func applyRedirects(redirects []redirect) (func(), error) {
@@ -39,7 +51,7 @@ func applyRedirects(redirects []redirect) (func(), error) {
 	var files []*os.File
 
 	for _, r := range redirects {
-		f, err := os.Create(r.file)
+		f, err := openRedirectFile(r)
 		if err != nil {
 			return nil, err
 		}
