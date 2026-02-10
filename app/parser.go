@@ -2,9 +2,12 @@ package main
 
 import "strings"
 
+// Characters that backslash can escape inside double quotes
+const doubleQuoteEscapable = "\\\"$`\n"
+
 // parseArgs splits a command line into tokens, respecting quoted strings and backslash escaping.
 // Single quotes (') preserve all characters literally (no escape processing).
-// Double quotes (") preserve whitespace and treat most characters literally.
+// Double quotes (") preserve whitespace; backslash only escapes \, ", $, `, and newline.
 // Backslash (\) outside quotes escapes the next character, treating it literally.
 // Adjacent quoted and unquoted segments are concatenated into a single token.
 func parseArgs(input string) []string {
@@ -16,26 +19,27 @@ func parseArgs(input string) []string {
 
 	for i := 0; i < len(input); i++ {
 		ch := input[i]
+
 		switch {
-		// Backslash outside quotes: escape next character
-		case ch == '\\' && !inSingleQuote && !inDoubleQuote:
-			if i+1 < len(input) {
-				i++
-				current.WriteByte(input[i])
-				hasContent = true
-			}
+		case ch == '\\' && !inSingleQuote:
+			hasContent = true
+			i = handleBackslash(input, i, inDoubleQuote, &current)
+
 		case ch == '\'' && !inDoubleQuote:
 			inSingleQuote = !inSingleQuote
 			hasContent = true
+
 		case ch == '"' && !inSingleQuote:
 			inDoubleQuote = !inDoubleQuote
 			hasContent = true
+
 		case ch == ' ' && !inSingleQuote && !inDoubleQuote:
 			if hasContent {
 				args = append(args, current.String())
 				current.Reset()
 				hasContent = false
 			}
+
 		default:
 			current.WriteByte(ch)
 			hasContent = true
@@ -46,4 +50,26 @@ func parseArgs(input string) []string {
 		args = append(args, current.String())
 	}
 	return args
+}
+
+// handleBackslash processes a backslash at position i and writes the result to current.
+// Outside double quotes: always escapes the next character.
+// Inside double quotes: only escapes characters in doubleQuoteEscapable, otherwise keeps the backslash.
+// Returns the updated index.
+func handleBackslash(input string, i int, inDoubleQuote bool, current *strings.Builder) int {
+	if i+1 >= len(input) {
+		return i
+	}
+
+	next := input[i+1]
+
+	if !inDoubleQuote || strings.ContainsRune(doubleQuoteEscapable, rune(next)) {
+		// Escape: consume backslash, write next char literally
+		current.WriteByte(next)
+		return i + 1
+	}
+
+	// Inside double quotes with non-escapable char: keep the backslash
+	current.WriteByte('\\')
+	return i
 }
