@@ -56,6 +56,9 @@ func main() {
 			continue
 		}
 
+		// Record command in history
+		commandHistory = append(commandHistory, command)
+
 		// Check for pipeline (|)
 		segments := splitPipeline(command)
 		if len(segments) > 1 {

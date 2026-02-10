@@ -12,11 +12,12 @@ var builtins map[string]func(args []string)
 
 func init() {
 	builtins = map[string]func(args []string){
-		"exit": cmdExit,
-		"echo": cmdEcho,
-		"type": cmdType,
-		"pwd":  cmdPwd,
-		"cd":   cmdCd,
+		"exit":    cmdExit,
+		"echo":    cmdEcho,
+		"type":    cmdType,
+		"pwd":     cmdPwd,
+		"cd":      cmdCd,
+		"history": cmdHistory,
 	}
 }
 
@@ -48,6 +49,16 @@ func cmdCd(args []string) {
 	}
 	if err := os.Chdir(dir); err != nil {
 		fmt.Printf("cd: %s: No such file or directory\n", dir)
+	}
+}
+
+// commandHistory stores all executed commands for the history builtin.
+var commandHistory []string
+
+// cmdHistory prints the command history with 1-based line numbers.
+func cmdHistory(_ []string) {
+	for i, cmd := range commandHistory {
+		fmt.Printf("%5d  %s\n", i+1, cmd)
 	}
 }
 
