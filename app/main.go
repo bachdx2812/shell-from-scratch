@@ -99,4 +99,6 @@ func main() {
 
 		cleanup()
 	}
+
+	saveHistory()
 }

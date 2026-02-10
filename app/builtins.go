@@ -23,8 +23,16 @@ func init() {
 	}
 }
 
-// cmdExit terminates the shell with exit code 0.
+// saveHistory writes in-memory history to HISTFILE if set.
+func saveHistory() {
+	if histFile := os.Getenv("HISTFILE"); histFile != "" {
+		historyWriteFile(histFile)
+	}
+}
+
+// cmdExit saves history and terminates the shell with exit code 0.
 func cmdExit(_ []string) {
+	saveHistory()
 	os.Exit(0)
 }
 
