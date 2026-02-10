@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 
 	"golang.org/x/term"
@@ -21,6 +22,7 @@ func readLine() (string, error) {
 	fmt.Print("$ ")
 
 	var buf []byte
+	var lastWasTab bool
 	b := make([]byte, 1)
 
 	for {
@@ -40,44 +42,59 @@ func readLine() (string, error) {
 				buf = buf[:len(buf)-1]
 				fmt.Print("\b \b")
 			}
+			lastWasTab = false
 		case '\t':
 			input := string(buf)
-			if completed := autocompleteCommand(input); completed != input {
-				extra := completed[len(input):]
+			matches := collectMatches(input)
+			switch {
+			case len(matches) == 1:
+				extra := matches[0][len(input):] + " "
 				fmt.Print(extra)
-				buf = []byte(completed)
-			} else {
-				fmt.Print("\a") // bell — no valid completion
+				buf = []byte(matches[0] + " ")
+			case len(matches) > 1 && !lastWasTab:
+				fmt.Print("\a") // first TAB with multiple matches — bell
+			case len(matches) > 1 && lastWasTab:
+				// second TAB — show sorted matches, redisplay prompt
+				sort.Strings(matches)
+				fmt.Print("\r\n")
+				fmt.Print(strings.Join(matches, "  "))
+				fmt.Print("\r\n$ ")
+				fmt.Print(input)
+			default:
+				fmt.Print("\a") // no matches — bell
 			}
+			lastWasTab = true
+			continue // skip resetting lastWasTab below
 		case 27: // ESC — consume escape sequences (arrow keys, etc.)
 			discard := make([]byte, 2)
 			os.Stdin.Read(discard)
+			lastWasTab = false
 		default:
 			if b[0] >= 32 { // printable characters only
 				buf = append(buf, b[0])
 				os.Stdout.Write(b)
 			}
+			lastWasTab = false
 		}
 	}
 }
 
-// autocompleteCommand returns the completed command with trailing space if exactly
-// one builtin or PATH executable matches the given prefix. Returns input unchanged otherwise.
-func autocompleteCommand(input string) string {
-	if input == "" {
-		return input
+// collectMatches returns all builtin and PATH executable names matching the given prefix.
+func collectMatches(prefix string) []string {
+	if prefix == "" {
+		return nil
 	}
 
 	seen := make(map[string]bool)
 
-	// Collect matching builtins
+	// Matching builtins
 	for name := range builtins {
-		if strings.HasPrefix(name, input) {
+		if strings.HasPrefix(name, prefix) {
 			seen[name] = true
 		}
 	}
 
-	// Collect matching executables from PATH
+	// Matching executables from PATH
 	for dir := range strings.SplitSeq(os.Getenv("PATH"), ":") {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -85,7 +102,7 @@ func autocompleteCommand(input string) string {
 		}
 		for _, e := range entries {
 			name := e.Name()
-			if seen[name] || !strings.HasPrefix(name, input) {
+			if seen[name] || !strings.HasPrefix(name, prefix) {
 				continue
 			}
 			info, err := e.Info()
@@ -98,11 +115,10 @@ func autocompleteCommand(input string) string {
 		}
 	}
 
-	if len(seen) == 1 {
-		for name := range seen {
-			return name + " "
-		}
+	result := make([]string, 0, len(seen))
+	for name := range seen {
+		result = append(result, name)
 	}
-	return input
+	return result
 }
 
