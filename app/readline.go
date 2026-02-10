@@ -77,16 +77,26 @@ func readLine() (string, error) {
 		case 27: // ESC — start of escape sequence
 			seq := make([]byte, 2)
 			os.Stdin.Read(seq)
-			if seq[0] == '[' && seq[1] == 'A' {
-				// Up arrow — recall previous history entry
-				if histIdx > 0 {
-					histIdx--
-					// Erase current line content
-					for range buf {
-						fmt.Print("\b \b")
+			if seq[0] == '[' {
+				switch seq[1] {
+				case 'A': // Up arrow — recall older history entry
+					if histIdx > 0 {
+						histIdx--
+						for range buf {
+							fmt.Print("\b \b")
+						}
+						buf = []byte(commandHistory[histIdx])
+						fmt.Print(string(buf))
 					}
-					buf = []byte(commandHistory[histIdx])
-					fmt.Print(string(buf))
+				case 'B': // Down arrow — recall newer history entry
+					if histIdx < len(commandHistory)-1 {
+						histIdx++
+						for range buf {
+							fmt.Print("\b \b")
+						}
+						buf = []byte(commandHistory[histIdx])
+						fmt.Print(string(buf))
+					}
 				}
 			}
 			lastWasTab = false
