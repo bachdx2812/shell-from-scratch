@@ -62,6 +62,14 @@ func main() {
 			continue
 		}
 
+		// Extract redirections (>, 1>) before dispatching
+		tokens, redirects := extractRedirects(tokens)
+		cleanup, err := applyRedirects(redirects)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "redirect error: %s\n", err)
+			continue
+		}
+
 		name := tokens[0]
 		args := tokens[1:]
 
@@ -71,7 +79,9 @@ func main() {
 		} else if runExternal(name, args) {
 			// executed successfully
 		} else {
-			fmt.Printf("%s: command not found\n", command)
+			fmt.Fprintf(os.Stderr, "%s: command not found\n", command)
 		}
+
+		cleanup()
 	}
 }
