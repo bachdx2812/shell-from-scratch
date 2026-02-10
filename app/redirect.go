@@ -25,6 +25,9 @@ func extractRedirects(tokens []string) ([]string, []redirect) {
 		case (tok == ">" || tok == "1>") && i+1 < len(tokens):
 			redirects = append(redirects, redirect{file: tokens[i+1], stdout: true})
 			i++
+		case tok == "2>>" && i+1 < len(tokens):
+			redirects = append(redirects, redirect{file: tokens[i+1], stderr: true, append: true})
+			i++
 		case tok == "2>" && i+1 < len(tokens):
 			redirects = append(redirects, redirect{file: tokens[i+1], stderr: true})
 			i++
