@@ -61,9 +61,15 @@ var commandHistory []string
 // Flags: -r <file> reads and appends file contents to history.
 // If a numeric argument n is provided, only the last n entries are shown.
 func cmdHistory(args []string) {
-	if len(args) >= 2 && args[0] == "-r" {
-		historyReadFile(args[1])
-		return
+	if len(args) >= 2 {
+		switch args[0] {
+		case "-r":
+			historyReadFile(args[1])
+			return
+		case "-w":
+			historyWriteFile(args[1])
+			return
+		}
 	}
 
 	start := 0
@@ -74,6 +80,20 @@ func cmdHistory(args []string) {
 	}
 	for i := start; i < len(commandHistory); i++ {
 		fmt.Printf("%5d  %s\n", i+1, commandHistory[i])
+	}
+}
+
+// historyWriteFile writes all commandHistory entries to path, one per line, with a trailing newline.
+func historyWriteFile(path string) {
+	f, err := os.Create(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "history: %s\n", err)
+		return
+	}
+	defer f.Close()
+
+	for _, cmd := range commandHistory {
+		fmt.Fprintln(f, cmd)
 	}
 }
 
