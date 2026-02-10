@@ -39,8 +39,12 @@ func cmdPwd(_ string) {
 	fmt.Println(dir)
 }
 
-// cmdCd changes the current working directory to the given absolute path.
+// cmdCd changes the current working directory.
+// Supports absolute paths, relative paths, and ~ for home directory.
 func cmdCd(args string) {
+	if args == "~" {
+		args = os.Getenv("HOME")
+	}
 	if err := os.Chdir(args); err != nil {
 		fmt.Printf("cd: %s: No such file or directory\n", args)
 	}
