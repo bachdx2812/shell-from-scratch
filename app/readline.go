@@ -46,6 +46,8 @@ func readLine() (string, error) {
 				extra := completed[len(input):]
 				fmt.Print(extra)
 				buf = []byte(completed)
+			} else {
+				fmt.Print("\a") // bell — no valid completion
 			}
 		case 27: // ESC — consume escape sequences (arrow keys, etc.)
 			discard := make([]byte, 2)
