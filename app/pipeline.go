@@ -4,52 +4,111 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
+// pipeSegment holds a parsed pipeline segment — either a builtin or external command.
+type pipeSegment struct {
+	name    string
+	args    []string
+	handler func([]string) // non-nil for builtins
+}
+
 // executePipeline runs multiple commands connected by pipes.
-// Each segment's stdout is piped to the next segment's stdin.
+// Supports both external executables and shell builtins in any position.
 func executePipeline(segments []string) {
 	n := len(segments)
-	cmds := make([]*exec.Cmd, n)
 
+	// Parse each segment
+	parsed := make([]pipeSegment, n)
 	for i, seg := range segments {
-		seg = strings.TrimSpace(seg)
-		tokens := parseArgs(seg)
-		tokens, _ = extractRedirects(tokens) // strip redirects (not wired yet)
+		tokens := parseArgs(strings.TrimSpace(seg))
 		name := tokens[0]
 		args := tokens[1:]
-
-		execPath, _ := findExecutable(name)
-		cmd := exec.Command(execPath, args...)
-		cmd.Args[0] = name
-		cmd.Stderr = os.Stderr
-		cmds[i] = cmd
+		ps := pipeSegment{name: name, args: args}
+		if h, ok := builtins[name]; ok {
+			ps.handler = h
+		}
+		parsed[i] = ps
 	}
 
 	// Create pipes between adjacent commands
-	var pipeFiles []*os.File
+	type pipeEnds struct{ r, w *os.File }
+	pipes := make([]pipeEnds, n-1)
 	for i := 0; i < n-1; i++ {
 		r, w, _ := os.Pipe()
-		cmds[i].Stdout = w
-		cmds[i+1].Stdin = r
-		pipeFiles = append(pipeFiles, r, w)
+		pipes[i] = pipeEnds{r, w}
 	}
 
-	// Last command writes to stdout
-	cmds[n-1].Stdout = os.Stdout
+	var wg sync.WaitGroup
+	var extCmds []*exec.Cmd
 
-	// Start all commands
-	for _, cmd := range cmds {
-		cmd.Start()
+	for i, seg := range parsed {
+		// Determine this segment's stdin/stdout pipe ends
+		var stdinF, stdoutF *os.File
+		if i > 0 {
+			stdinF = pipes[i-1].r
+		}
+		if i < n-1 {
+			stdoutF = pipes[i].w
+		}
+
+		if seg.handler != nil {
+			// Builtin: run in goroutine with redirected os.Stdout/os.Stdin
+			wg.Add(1)
+			go func(handler func([]string), args []string, in, out *os.File) {
+				defer wg.Done()
+				origStdout := os.Stdout
+				origStdin := os.Stdin
+				if out != nil {
+					os.Stdout = out
+				}
+				if in != nil {
+					os.Stdin = in
+				}
+				handler(args)
+				os.Stdout = origStdout
+				os.Stdin = origStdin
+				if out != nil {
+					out.Close()
+				}
+				if in != nil {
+					in.Close()
+				}
+			}(seg.handler, seg.args, stdinF, stdoutF)
+		} else {
+			// External: exec.Command
+			execPath, _ := findExecutable(seg.name)
+			cmd := exec.Command(execPath, seg.args...)
+			cmd.Args[0] = seg.name
+			cmd.Stderr = os.Stderr
+			if stdinF != nil {
+				cmd.Stdin = stdinF
+			}
+			if stdoutF != nil {
+				cmd.Stdout = stdoutF
+			} else {
+				cmd.Stdout = os.Stdout
+			}
+			cmd.Start()
+			extCmds = append(extCmds, cmd)
+		}
 	}
 
-	// Close pipe FDs in parent so EOF propagates when children exit
-	for _, f := range pipeFiles {
-		f.Close()
+	// Close parent's copies of pipe FDs given to external commands.
+	// Builtins close their own FDs in their goroutine.
+	for i := 0; i < n-1; i++ {
+		if parsed[i].handler == nil {
+			pipes[i].w.Close() // write end given to external cmd i
+		}
+		if parsed[i+1].handler == nil {
+			pipes[i].r.Close() // read end given to external cmd i+1
+		}
 	}
 
-	// Wait for all commands to finish
-	for _, cmd := range cmds {
+	// Wait for all goroutines and external commands
+	wg.Wait()
+	for _, cmd := range extCmds {
 		cmd.Wait()
 	}
 }
