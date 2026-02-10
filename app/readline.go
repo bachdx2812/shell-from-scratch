@@ -42,7 +42,7 @@ func readLine() (string, error) {
 			}
 		case '\t':
 			input := string(buf)
-			if completed := autocompleteBuiltin(input); completed != input {
+			if completed := autocompleteCommand(input); completed != input {
 				extra := completed[len(input):]
 				fmt.Print(extra)
 				buf = []byte(completed)
@@ -61,20 +61,48 @@ func readLine() (string, error) {
 	}
 }
 
-// autocompleteBuiltin returns the completed command with trailing space if
-// exactly one builtin matches the given prefix, otherwise returns input unchanged.
-func autocompleteBuiltin(input string) string {
+// autocompleteCommand returns the completed command with trailing space if exactly
+// one builtin or PATH executable matches the given prefix. Returns input unchanged otherwise.
+func autocompleteCommand(input string) string {
 	if input == "" {
 		return input
 	}
-	var matches []string
+
+	seen := make(map[string]bool)
+
+	// Collect matching builtins
 	for name := range builtins {
 		if strings.HasPrefix(name, input) {
-			matches = append(matches, name)
+			seen[name] = true
 		}
 	}
-	if len(matches) == 1 {
-		return matches[0] + " "
+
+	// Collect matching executables from PATH
+	for dir := range strings.SplitSeq(os.Getenv("PATH"), ":") {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if seen[name] || !strings.HasPrefix(name, input) {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil {
+				continue
+			}
+			if info.Mode()&0111 != 0 {
+				seen[name] = true
+			}
+		}
+	}
+
+	if len(seen) == 1 {
+		for name := range seen {
+			return name + " "
+		}
 	}
 	return input
 }
+
