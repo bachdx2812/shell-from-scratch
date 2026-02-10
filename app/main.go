@@ -18,6 +18,7 @@ func init() {
 		"exit": cmdExit,
 		"echo": cmdEcho,
 		"type": cmdType,
+		"pwd":  cmdPwd,
 	}
 }
 
@@ -29,6 +30,12 @@ func cmdExit(_ string) {
 // cmdEcho prints the provided arguments to stdout.
 func cmdEcho(args string) {
 	fmt.Println(args)
+}
+
+// cmdPwd prints the current working directory.
+func cmdPwd(_ string) {
+	dir, _ := os.Getwd()
+	fmt.Println(dir)
 }
 
 // cmdType identifies whether a command is a builtin or an external executable.
