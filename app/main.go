@@ -70,6 +70,7 @@ func runExternal(name, args string) bool {
 		return false
 	}
 	cmd := exec.Command(execPath, strings.Fields(args)...)
+	cmd.Args[0] = name
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Run()
