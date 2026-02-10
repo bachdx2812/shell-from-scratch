@@ -30,7 +30,7 @@ func main() {
 		case "echo":
 			fmt.Println(args)
 		case "type":
-			if args != "echo" && args != "exit" && args != "type" {
+			if args == "echo" || args == "exit" || args == "type" {
 				fmt.Printf("%s is a shell builtin\n", args)
 			} else {
 				fmt.Printf("%s: not found\n", args)
