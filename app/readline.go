@@ -51,15 +51,23 @@ func readLine() (string, error) {
 				extra := matches[0][len(input):] + " "
 				fmt.Print(extra)
 				buf = []byte(matches[0] + " ")
-			case len(matches) > 1 && !lastWasTab:
-				fmt.Print("\a") // first TAB with multiple matches — bell
-			case len(matches) > 1 && lastWasTab:
-				// second TAB — show sorted matches, redisplay prompt
-				sort.Strings(matches)
-				fmt.Print("\r\n")
-				fmt.Print(strings.Join(matches, "  "))
-				fmt.Print("\r\n$ ")
-				fmt.Print(input)
+			case len(matches) > 1:
+				lcp := longestCommonPrefix(matches)
+				if len(lcp) > len(input) {
+					// Partial completion to LCP
+					extra := lcp[len(input):]
+					fmt.Print(extra)
+					buf = []byte(lcp)
+				} else if !lastWasTab {
+					fmt.Print("\a") // first TAB, no further prefix — bell
+				} else {
+					// second TAB — show sorted matches, redisplay prompt
+					sort.Strings(matches)
+					fmt.Print("\r\n")
+					fmt.Print(strings.Join(matches, "  "))
+					fmt.Print("\r\n$ ")
+					fmt.Print(input)
+				}
 			default:
 				fmt.Print("\a") // no matches — bell
 			}
@@ -120,5 +128,19 @@ func collectMatches(prefix string) []string {
 		result = append(result, name)
 	}
 	return result
+}
+
+// longestCommonPrefix returns the longest string that is a prefix of all given strings.
+func longestCommonPrefix(strs []string) string {
+	if len(strs) == 0 {
+		return ""
+	}
+	prefix := strs[0]
+	for _, s := range strs[1:] {
+		for !strings.HasPrefix(s, prefix) {
+			prefix = prefix[:len(prefix)-1]
+		}
+	}
+	return prefix
 }
 
