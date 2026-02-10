@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -56,9 +57,16 @@ func cmdCd(args []string) {
 var commandHistory []string
 
 // cmdHistory prints the command history with 1-based line numbers.
-func cmdHistory(_ []string) {
-	for i, cmd := range commandHistory {
-		fmt.Printf("%5d  %s\n", i+1, cmd)
+// If an argument n is provided, only the last n entries are shown.
+func cmdHistory(args []string) {
+	start := 0
+	if len(args) > 0 {
+		if n, err := strconv.Atoi(args[0]); err == nil && n < len(commandHistory) {
+			start = len(commandHistory) - n
+		}
+	}
+	for i := start; i < len(commandHistory); i++ {
+		fmt.Printf("%5d  %s\n", i+1, commandHistory[i])
 	}
 }
 
