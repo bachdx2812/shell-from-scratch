@@ -52,6 +52,17 @@ func main() {
 		}
 
 		command = strings.TrimSpace(command)
+		if command == "" {
+			continue
+		}
+
+		// Check for pipeline (|)
+		segments := splitPipeline(command)
+		if len(segments) > 1 {
+			executePipeline(segments)
+			continue
+		}
+
 		tokens := parseArgs(command)
 		if len(tokens) == 0 {
 			continue

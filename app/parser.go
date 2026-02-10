@@ -5,6 +5,39 @@ import "strings"
 // Characters that backslash can escape inside double quotes
 const doubleQuoteEscapable = "\\\"$`\n"
 
+// splitPipeline splits a command line on unquoted '|' characters into segments.
+func splitPipeline(input string) []string {
+	var segments []string
+	var current strings.Builder
+	inSingleQuote := false
+	inDoubleQuote := false
+
+	for i := 0; i < len(input); i++ {
+		ch := input[i]
+		switch {
+		case ch == '\\' && !inSingleQuote:
+			current.WriteByte(ch)
+			if i+1 < len(input) {
+				i++
+				current.WriteByte(input[i])
+			}
+		case ch == '\'' && !inDoubleQuote:
+			inSingleQuote = !inSingleQuote
+			current.WriteByte(ch)
+		case ch == '"' && !inSingleQuote:
+			inDoubleQuote = !inDoubleQuote
+			current.WriteByte(ch)
+		case ch == '|' && !inSingleQuote && !inDoubleQuote:
+			segments = append(segments, current.String())
+			current.Reset()
+		default:
+			current.WriteByte(ch)
+		}
+	}
+	segments = append(segments, current.String())
+	return segments
+}
+
 // parseArgs splits a command line into tokens, respecting quoted strings and backslash escaping.
 // Single quotes (') preserve all characters literally (no escape processing).
 // Double quotes (") preserve whitespace; backslash only escapes \, ", $, `, and newline.
