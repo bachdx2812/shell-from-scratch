@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
@@ -44,14 +43,10 @@ func runExternal(name string, args []string) bool {
 }
 
 func main() {
-	reader := bufio.NewReader(os.Stdin)
-
 	// REPL: Read-Eval-Print Loop
 	for {
-		fmt.Print("$ ")
-
-		// Read user input until newline; break on EOF (Ctrl+D)
-		command, err := reader.ReadString('\n')
+		// Read user input with raw terminal mode (supports tab completion)
+		command, err := readLine()
 		if err != nil {
 			break
 		}
