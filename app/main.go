@@ -43,6 +43,12 @@ func runExternal(name string, args []string) bool {
 }
 
 func main() {
+	// Load history from HISTFILE if set
+	if histFile := os.Getenv("HISTFILE"); histFile != "" {
+		historyReadFile(histFile)
+		historyAppendedIdx = len(commandHistory)
+	}
+
 	// REPL: Read-Eval-Print Loop
 	for {
 		// Read user input with raw terminal mode (supports tab completion)
