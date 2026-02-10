@@ -23,6 +23,7 @@ func readLine() (string, error) {
 
 	var buf []byte
 	var lastWasTab bool
+	histIdx := len(commandHistory) // one past the end = "new line"
 	b := make([]byte, 1)
 
 	for {
@@ -73,9 +74,21 @@ func readLine() (string, error) {
 			}
 			lastWasTab = true
 			continue // skip resetting lastWasTab below
-		case 27: // ESC — consume escape sequences (arrow keys, etc.)
-			discard := make([]byte, 2)
-			os.Stdin.Read(discard)
+		case 27: // ESC — start of escape sequence
+			seq := make([]byte, 2)
+			os.Stdin.Read(seq)
+			if seq[0] == '[' && seq[1] == 'A' {
+				// Up arrow — recall previous history entry
+				if histIdx > 0 {
+					histIdx--
+					// Erase current line content
+					for range buf {
+						fmt.Print("\b \b")
+					}
+					buf = []byte(commandHistory[histIdx])
+					fmt.Print(string(buf))
+				}
+			}
 			lastWasTab = false
 		default:
 			if b[0] >= 32 { // printable characters only
