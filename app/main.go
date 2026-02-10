@@ -25,8 +25,10 @@ func main() {
 
 		if command == "exit" {
 			os.Exit(0)
+		} else if args, ok := strings.CutPrefix(command, "echo "); ok {
+			fmt.Println(args)
+		} else {
+			fmt.Printf("%s: command not found\n", command)
 		}
-
-		fmt.Printf("%s: command not found\n", command)
 	}
 }
