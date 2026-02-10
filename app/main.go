@@ -19,6 +19,7 @@ func init() {
 		"echo": cmdEcho,
 		"type": cmdType,
 		"pwd":  cmdPwd,
+		"cd":   cmdCd,
 	}
 }
 
@@ -36,6 +37,13 @@ func cmdEcho(args string) {
 func cmdPwd(_ string) {
 	dir, _ := os.Getwd()
 	fmt.Println(dir)
+}
+
+// cmdCd changes the current working directory to the given absolute path.
+func cmdCd(args string) {
+	if err := os.Chdir(args); err != nil {
+		fmt.Printf("cd: %s: No such file or directory\n", args)
+	}
 }
 
 // cmdType identifies whether a command is a builtin or an external executable.
