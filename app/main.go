@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"strings"
 )
 
 // Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
@@ -19,6 +20,8 @@ func main() {
 		return
 	}
 
+	command = strings.TrimSpace(command)
+
 	// Echo the command back to the user
-	fmt.Print("%s: command not found", command)
+	fmt.Printf("%s: command not found\n", command)
 }
