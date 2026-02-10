@@ -11,17 +11,17 @@ import (
 var _ = fmt.Print
 
 func main() {
-	fmt.Print("$ ")
+	reader := bufio.NewReader(os.Stdin)
 
-	// Capture the user's command in the "command" variable
-	command, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil {
-		fmt.Println("Error reading command:", err)
-		return
+	for {
+		fmt.Print("$ ")
+
+		command, err := reader.ReadString('\n')
+		if err != nil {
+			break
+		}
+
+		command = strings.TrimSpace(command)
+		fmt.Printf("%s: command not found\n", command)
 	}
-
-	command = strings.TrimSpace(command)
-
-	// Echo the command back to the user
-	fmt.Printf("%s: command not found\n", command)
 }
