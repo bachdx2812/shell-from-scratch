@@ -20,5 +20,5 @@ func main() {
 	}
 
 	// Echo the command back to the user
-	fmt.Printf("%s: command not found\n", command)
+	fmt.Print("%s: command not found", command)
 }
