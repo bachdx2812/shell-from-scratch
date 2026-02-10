@@ -7,8 +7,31 @@ import (
 	"strings"
 )
 
-// Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
-var _ = fmt.Print
+var builtins map[string]func(args string)
+
+func init() {
+	builtins = map[string]func(args string){
+		"exit": cmdExit,
+		"echo": cmdEcho,
+		"type": cmdType,
+	}
+}
+
+func cmdExit(_ string) {
+	os.Exit(0)
+}
+
+func cmdEcho(args string) {
+	fmt.Println(args)
+}
+
+func cmdType(args string) {
+	if _, ok := builtins[args]; ok {
+		fmt.Printf("%s is a shell builtin\n", args)
+	} else {
+		fmt.Printf("%s: not found\n", args)
+	}
+}
 
 func main() {
 	reader := bufio.NewReader(os.Stdin)
@@ -24,18 +47,9 @@ func main() {
 		command = strings.TrimSpace(command)
 		name, args, _ := strings.Cut(command, " ")
 
-		switch name {
-		case "exit":
-			os.Exit(0)
-		case "echo":
-			fmt.Println(args)
-		case "type":
-			if args == "echo" || args == "exit" || args == "type" {
-				fmt.Printf("%s is a shell builtin\n", args)
-			} else {
-				fmt.Printf("%s: not found\n", args)
-			}
-		default:
+		if handler, ok := builtins[name]; ok {
+			handler(args)
+		} else {
 			fmt.Printf("%s: command not found\n", command)
 		}
 	}
