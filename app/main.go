@@ -22,12 +22,16 @@ func main() {
 		}
 
 		command = strings.TrimSpace(command)
+		name, args, _ := strings.Cut(command, " ")
 
-		if command == "exit" {
+		switch name {
+		case "exit":
 			os.Exit(0)
-		} else if args, ok := strings.CutPrefix(command, "echo "); ok {
+		case "echo":
 			fmt.Println(args)
-		} else {
+		case "type":
+			fmt.Printf("%s: is a shell builtin\n", args)
+		default:
 			fmt.Printf("%s: command not found\n", command)
 		}
 	}
