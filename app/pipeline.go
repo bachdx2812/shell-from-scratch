@@ -40,6 +40,10 @@ func executePipeline(segments []string) {
 		pipes[i] = pipeEnds{r, w}
 	}
 
+	// Capture originals before any goroutine can swap them
+	origStdout := os.Stdout
+	origStderr := os.Stderr
+
 	var wg sync.WaitGroup
 	var extCmds []*exec.Cmd
 
@@ -58,8 +62,8 @@ func executePipeline(segments []string) {
 			wg.Add(1)
 			go func(handler func([]string), args []string, in, out *os.File) {
 				defer wg.Done()
-				origStdout := os.Stdout
-				origStdin := os.Stdin
+				prevStdout := os.Stdout
+				prevStdin := os.Stdin
 				if out != nil {
 					os.Stdout = out
 				}
@@ -67,8 +71,8 @@ func executePipeline(segments []string) {
 					os.Stdin = in
 				}
 				handler(args)
-				os.Stdout = origStdout
-				os.Stdin = origStdin
+				os.Stdout = prevStdout
+				os.Stdin = prevStdin
 				if out != nil {
 					out.Close()
 				}
@@ -81,14 +85,14 @@ func executePipeline(segments []string) {
 			execPath, _ := findExecutable(seg.name)
 			cmd := exec.Command(execPath, seg.args...)
 			cmd.Args[0] = seg.name
-			cmd.Stderr = os.Stderr
+			cmd.Stderr = origStderr
 			if stdinF != nil {
 				cmd.Stdin = stdinF
 			}
 			if stdoutF != nil {
 				cmd.Stdout = stdoutF
 			} else {
-				cmd.Stdout = os.Stdout
+				cmd.Stdout = origStdout
 			}
 			cmd.Start()
 			extCmds = append(extCmds, cmd)
