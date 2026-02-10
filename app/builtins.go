@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strconv"
@@ -57,8 +58,14 @@ func cmdCd(args []string) {
 var commandHistory []string
 
 // cmdHistory prints the command history with 1-based line numbers.
-// If an argument n is provided, only the last n entries are shown.
+// Flags: -r <file> reads and appends file contents to history.
+// If a numeric argument n is provided, only the last n entries are shown.
 func cmdHistory(args []string) {
+	if len(args) >= 2 && args[0] == "-r" {
+		historyReadFile(args[1])
+		return
+	}
+
 	start := 0
 	if len(args) > 0 {
 		if n, err := strconv.Atoi(args[0]); err == nil && n < len(commandHistory) {
@@ -67,6 +74,24 @@ func cmdHistory(args []string) {
 	}
 	for i := start; i < len(commandHistory); i++ {
 		fmt.Printf("%5d  %s\n", i+1, commandHistory[i])
+	}
+}
+
+// historyReadFile reads non-empty lines from path and appends them to commandHistory.
+func historyReadFile(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "history: %s\n", err)
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line != "" {
+			commandHistory = append(commandHistory, line)
+		}
 	}
 }
 
